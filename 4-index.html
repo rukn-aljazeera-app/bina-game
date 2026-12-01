@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#3a0f2e">
+<title>بينا – لعبة الأزواج</title>
+<style>
+:root{--bg:#3a0f2e;--bg2:#5b1a45;--card:#fff7ef;--ink:#2a0c20;--gold:#e8b44c;--rose:#e0517f;--mut:#c9a3b9}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;background:radial-gradient(circle at 50% 0,var(--bg2),var(--bg) 70%);color:#fff;display:flex;justify-content:center}
+#app{width:100%;max-width:480px;min-height:100%;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+h1{font-size:44px;margin:8px 0 0;text-align:center;color:var(--gold);letter-spacing:1px}
+.sub{text-align:center;color:var(--mut);margin:4px 0 18px}
+.panel{background:rgba(255,255,255,.08);border-radius:18px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:14px;color:var(--mut);margin-bottom:6px}
+input[type=text]{width:100%;padding:12px;border-radius:12px;border:0;font-size:18px;background:#fff;color:var(--ink);font-family:inherit}
+.seg{display:flex;gap:8px;margin-top:8px}
+.seg button{flex:1}
+button{font-family:inherit;font-size:17px;border:0;border-radius:14px;padding:13px 12px;cursor:pointer;background:rgba(255,255,255,.14);color:#fff}
+button.on{background:var(--gold);color:var(--ink);font-weight:700}
+button.big{background:var(--rose);color:#fff;font-size:20px;font-weight:700;padding:16px;width:100%}
+button.ghost{background:transparent;border:1px solid var(--mut);color:var(--mut)}
+button:disabled{opacity:.4}
+.cats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cats button{padding:12px 6px;font-size:15px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.pill{background:rgba(255,255,255,.12);border-radius:20px;padding:6px 12px;font-size:14px}
+.turn{text-align:center;font-size:22px;margin:6px 0 12px}
+.turn b{color:var(--gold)}
+.scores{display:flex;gap:8px;margin-bottom:10px}
+.sc{flex:1;text-align:center;padding:8px;border-radius:14px;background:rgba(255,255,255,.1);font-size:14px}
+.sc.act{outline:2px solid var(--gold);background:rgba(232,180,76,.18)}
+.sc b{display:block;font-size:24px}
+.stage{flex:1;display:flex;flex-direction:column;justify-content:center;perspective:900px;min-height:280px}
+.card{position:relative;width:100%;min-height:290px;transform-style:preserve-3d;transition:transform .6s;cursor:pointer}
+.card.flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:24px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:22px;text-align:center}
+.back{background:linear-gradient(135deg,var(--rose),#9c2c5e);border:3px solid var(--gold);font-size:64px}
+.back small{font-size:17px;margin-top:8px;color:#fff}
+.front{background:var(--card);color:var(--ink);transform:rotateY(180deg)}
+.front .tag{font-size:15px;color:#fff;background:var(--rose);padding:4px 14px;border-radius:14px;margin-bottom:6px}
+.front .ico{font-size:40px;margin:6px 0}
+.front .txt{font-size:23px;line-height:1.7;font-weight:600}
+.front .tm{margin-top:10px;font-size:34px;color:var(--rose);font-weight:700}
+.acts{display:flex;gap:8px;margin-top:12px}
+.acts button{flex:1}
+.ok{background:#2e9e6b!important}
+.msg{text-align:center;color:var(--mut);margin:8px 0;font-size:14px;min-height:20px}
+.final{text-align:center;padding-top:30px}
+.final .big2{font-size:70px}
+.final h2{color:var(--gold);font-size:30px;margin:6px 0}
+.note{font-size:12px;color:var(--mut);text-align:center;margin-top:14px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// ---------- بيانات الكروت (محتوى أصلي) ----------
+// [م|ث] = صيغة المذكر|المؤنث للاعب الذي عليه الدور. {p} = اسم الشريك. {me} = اسم اللاعب.
+const CATS = {
+ q:{name:"أسئلة من القلب",ico:"💬",tag:"سؤال",timer:0,items:[
+  "احكي عن أول لحظة حسّيت فيها إن {p} <مختلف|مختلفة> عن أي حد قابلته.",
+  "إيه أكتر حاجة صغيرة ب<ي|ت>عملها {p} وبتخليك تبتسم[|ي] من غير ما تحس[|ي]؟",
+  "لو نرجع بالزمن ليوم واحد من جوازنا، تختار[|ي] أنهي يوم؟ وليه؟",
+  "إيه الحاجة اللي نفسك نعملها سوا السنة دي ومأجلينها؟",
+  "إيه أحلى هدية خدتها من {p}، مش لازم تكون غالية؟",
+  "إيه الأكلة اللي لما {p} <ي|ت>عملها أو <ي|ت>طلبها بتحس[|ي] إن البيت اتملى؟",
+  "لو هتختار[|ي] أغنية واحدة تبقى أغنيتنا، هتبقى إيه؟",
+  "إيه الشيء اللي اتعلمته من {p} وغيّر فيك حاجة للأحسن؟",
+  "إيه أكتر موقف حسّيت فيه إن {p} <سند|سندة> ليك بجد؟",
+  "قول[|ي] ٣ حاجات بتحبها في شكل {p} غير الوش.",
+  "لو هنسافر بكرة من غير تخطيط، تختار[|ي] نروح فين؟",
+  "إيه الحاجة اللي كنت متخيل[|ة] إنها هتبقى مختلفة في الجواز وطلعت أحلى؟",
+  "إيه أول انطباع خدت عن أهل {p}؟ احكي بصراحة وبضحك.",
+  "إيه الكلمة اللي نفسك تسمعها من {p} أكتر؟",
+  "لو {p} حيوان، ه<ي|ت>بقى إيه؟ وليه؟",
+  "إيه أكتر حاجة بتقلقك ونفسك {p} <ي|ت>طمّنك عليها؟",
+  "اختار[|ي] يوم من حياتنا وصّفه بخمس كلمات بس.",
+  "إيه الحلم اللي لسه ما قلتوش لـ{p}؟"]},
+ r:{name:"رومانسي",ico:"🌹",tag:"رومانسية",timer:0,items:[
+  "قول[|ي] لـ{p} ٣ حاجات بتحبها في<ه|ها>، وانت[|ي] ماسك[|ة] إيده.",
+  "اكتب[|ي] رسالة حب قصيرة على الموبايل، و{p} <ي|ت>قراها بصوت عالي.",
+  "احضن[|ي] {p} ٢٠ ثانية بدون كلام.",
+  "اتكلم[|ي] مع {p} بصوت واطي كأنكم لسه في أول مقابلة.",
+  "اعمل[|ي] لـ{p} مدح من ٣ جمل، كل جملة تبدأ بحرف مختلف.",
+  "رقصة بطيئة ٣٠ ثانية، حتى لو من غير موسيقى.",
+  "قول[|ي] لـ{p} جملة اتجوز<ته|تها> بسببها، بصوت تمثيلي.",
+  "بوسة على الجبين، وبعدها قول[|ي] أمنية لـ{p}.",
+  "اكتب[|ي] بإصبعك على ضهر {p} كلمة، وهو يخمن.",
+  "دلّع[|ي] {p} باسم مدلع جديد، ولازم يعجب<ه|ها>.",
+  "امسك[|ي] إيد {p} وقول[|ي] «أنا محظوظ[|ة] لأن…» وكمّل[|ي] بثلاث جمل.",
+  "اعمل[|ي] مساج للكتف لمدة دقيقة.",
+  "قول[|ي] لـ{p} «بحبك» بخمس طرق مختلفة (جد، هزار، همس، غنا، تمثيل).",
+  "قرّب[|ي] من {p} وقول[|ي] في ودن<ه|ها> سر حلو لسه ما قلتوش.",
+  "اختار[|ي] صورة قديمة من موبايلك لكم، واحكي قصتها.",
+  "اتخيّل[|ي] إنكم في فيلم رومانسي، قول[|ي] جملة الحوار اللي {p} لازم يرد عليها."]},
+ c:{name:"تحدّيات",ico:"🎯",tag:"تحدي",timer:30,items:[
+  "خلّي {p} <ي|ت>ضحك في ٣٠ ثانية من غير ما تلمس<ه|ها>.",
+  "قلّد[|ي] طريقة كلام {p} لما بيكون مستعجل. {p} <ي|ت>قيّم من ١٠.",
+  "ارسم[|ي] {p} في ٣٠ ثانية بالإيد الغير مستخدمة.",
+  "اتكلم[|ي] ٣٠ ثانية عن {p} كأنك مذيع[|ة] نشرة أخبار.",
+  "حاول[|ي] تفضل[|ي] جاد[|ة] ٣٠ ثانية و{p} ب<ي|ت>حاول يضحّكك.",
+  "اتحدّى[|ي] {p}: مين يقول أكتر أسماء أكلات في ٣٠ ثانية؟ (بالدور)",
+  "مثّل[|ي] فيلم مشهور بدون كلام و{p} <ي|ت>خمّن.",
+  "قول[|ي] ٥ حاجات مشتركة بينكم في ٣٠ ثانية.",
+  "اغمض[|ي] عينك و{p} <ي|ت>لبّسك حاجة بسيطة، وتخمّن[|ي] هي إيه.",
+  "اعمل[|ي] وش مضحك لمدة ١٠ ثواني، وصوّره وامسحه بعدين.",
+  "غنّي[|ي] مقطع من أغنية قديمة، و{p} <ي|ت>كمّل الجملة اللي بعدها.",
+  "حاول[|ي] تحكي[|ي] مشكلة صغيرة حصلت لك النهارده بأسلوب كوميدي.",
+  "كل واحد يقول اسم فنان، و{p} <ي|ت>قول أغنيت<ه|ها> المشهورة. ٣ مرات.",
+  "اتحدّى[|ي] {p} في لعبة «الكلمة الممنوعة»: ما تقولش «حب» لمدة دقيقة.",
+  "قول[|ي] نكتة، لو {p} ضحك تاخد[|ي] نقطة زيادة.",
+  "اعمل[|ي] صورة سيلفي مضحكة مع {p} في ١٠ ثواني."]},
+ m:{name:"ذكريات",ico:"📸",tag:"ذكرى",timer:0,items:[
+  "احكي عن أول مرة اتقابلتوا فيها بالتفصيل: لبسك، المكان، إحساسك.",
+  "إيه أحلى حاجة حصلت في يوم الخطوبة أو كتب الكتاب؟",
+  "إيه أطرف موقف حصل لكم في السفر أو الخروج؟",
+  "إيه أول حاجة اشتريتوها سوا للبيت؟ وإيه حكايتها؟",
+  "اتذكّر[|ي] أول خناقة كبيرة، وإيه اللي اتعلمتوه منها دلوقتي.",
+  "إيه أحلى مفاجأة عملها {p} ليك؟",
+  "إيه اليوم اللي حسّيت فيه إنك وقعت[|ي] في حب {p} بجد؟",
+  "اتذكّر[|ي] أول مرة قلت[|ي] لـ{p} «بحبك». كانت إزاي؟",
+  "إيه الأكلة اللي بتفكرك بأول أيامكم؟",
+  "إيه أغرب هدية أو مفاجأة حصلت في حياتكم؟",
+  "إيه أصعب فترة عدّيتوها سوا، وإيه اللي ساعدكم تعدّوها؟",
+  "احكي عن موقف {p} ضحّكك لحد ما دمعت[|ي]."]},
+ f:{name:"ضحك وهزار",ico:"😂",tag:"هزار",timer:0,items:[
+  "اختار[|ي] لقب هزار لـ{p} يكون مناسب لشخصي<ته|تها>، واشرح ليه.",
+  "لقب {p} لو دخل حلبة مصارعة هيبقى إيه؟",
+  "قول[|ي] عادة لـ{p} بتضحكك لكن بتحبها.",
+  "اتخيّل[|ي] لو {p} رئيس دولة، أول قرار ه<ي|ت>اخده إيه؟",
+  "مين فينا اللي بيصحى مزاجه صعب الصبح؟ مثّل المشهد.",
+  "قول[|ي] إيه الحاجة اللي {p} ب<ي|ت>ضيّعها دايماً.",
+  "اعمل[|ي] إعلان تلفزيوني لـ{p} كأنه منتج جديد.",
+  "إيه الجملة اللي {p} ب<ي|ت>كررها كتير؟ قلّدها.",
+  "لو فلوس الدنيا كلها معاكم يوم واحد، {p} ه<ي|ت>صرفها على إيه؟",
+  "اتخيّل[|ي] {p} طباخ في مطعم خمس نجوم، وإيه الطبق اللي ه<ي|ت>قدّمه؟",
+  "قول[|ي] حاجة بتعملها وفاكر[|ة] إن {p} ما خد<|ت>ش بال<ه|ها>.",
+  "ابتكر[|ي] مثل شعبي جديد عن الجواز."]},
+ s:{name:"أحلام وخطط",ico:"✨",tag:"حلم",timer:0,items:[
+  "إيه بيت أحلامكم؟ وصّفه بأدق تفاصيل.",
+  "إيه الهدف اللي عايز[|ة] تحققه في ٥ سنين، وإزاي {p} <ي|ت>قدر <ي|ت>ساعدك؟",
+  "لو معاكم أجازة أسبوع مفتوحة، هنقضيها فين وإزاي؟",
+  "إيه عادة جديدة نبدأها سوا من النهارده؟",
+  "اختار[|ي] يوم في الأسبوع يكون «يومنا»، هنعمل فيه إيه؟",
+  "إيه حاجة عايزين نتعلمها سوا (طبخ، لغة، رياضة…)؟",
+  "اكتب[|ي] قايمة ٣ أمنيات لسنة جاية، وخلّي {p} <ي|ت>ضيف واحدة.",
+  "إزاي نحتفل بالعيد السنوي بتاعنا بطريقة مختلفة السنة دي؟"]}
+};
+const LEVEL_TXT={all:"كل الأنواع"};
+// ---------- الحالة ----------
+const $=s=>document.querySelector(s);
+const app=$("#app");
+let S={p:[{n:"",g:"m"},{n:"",g:"f"}],cats:Object.keys(CATS),rounds:10,
+ skips:2};
+let G=null;
+try{const sv=JSON.parse(localStorage.getItem("bina_setup")||"null");if(sv){S.p=sv.p||S.p;S.cats=sv.cats&&sv.cats.length?sv.cats:S.cats;S.rounds=sv.rounds||10}}catch(e){}
+function save(){try{localStorage.setItem("bina_setup",JSON.stringify({p:S.p,cats:S.cats,rounds:S.rounds}))}catch(e){}}
+function esc(t){return String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+// صيغة المذكر/المؤنث: [م|ث] ، والتشكيل المتصل مثل ـي
+function fmt(t,i){
+ const me=G.p[i],pt=G.p[1-i],f=me.g==="f";
+ return esc(t.replace(/\[([^\]|]*)\|([^\]]*)\]/g,(_,m,w)=>f?w:m).replace(/<([^>|]*)\|([^>]*)>/g,(_,m,w)=>pt.g==="f"?w:m).replace(/ـ/g,"").replace(/\{p\}/g,pt.n).replace(/\{me\}/g,me.n));
+}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+// ---------- شاشة البداية ----------
+function home(){
+ app.innerHTML=`
+ <h1>بينا 💞</h1>
+ <div class="sub">لعبة كروت للأزواج – ضحك، ذكريات، ورومانسية</div>
+ ${[0,1].map(i=>`<div class="panel"><label>اللاعب ${i+1}</label>
+  <input type="text" id="n${i}" maxlength="14" placeholder="الاسم" value="${esc(S.p[i].n)}">
+  <div class="seg"><button data-g="${i}m" class="${S.p[i].g==="m"?"on":""}">زوج</button><button data-g="${i}f" class="${S.p[i].g==="f"?"on":""}">زوجة</button></div></div>`).join("")}
+ <div class="panel"><label>أنواع الكروت</label><div class="cats">
+  ${Object.entries(CATS).map(([k,c])=>`<button data-c="${k}" class="${S.cats.includes(k)?"on":""}">${c.ico} ${c.name}</button>`).join("")}
+ </div></div>
+ <div class="panel"><label>عدد الكروت في الجولة</label><div class="seg">
+  ${[6,10,16,24].map(n=>`<button data-r="${n}" class="${S.rounds===n?"on":""}">${n}</button>`).join("")}</div></div>
+ <button class="big" id="go">يلا نلعب</button>
+ <div class="note">اللعبة للمتزوجين، بدون محتوى خارج. مرّروا الموبايل بينكم بالدور. 🤝</div>`;
+ app.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{const i=+b.dataset.g[0];S.p[i].g=b.dataset.g[1];readNames();home()});
+ app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{readNames();const k=b.dataset.c;S.cats=S.cats.includes(k)?S.cats.filter(x=>x!==k):[...S.cats,k];home()});
+ app.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{readNames();S.rounds=+b.dataset.r;home()});
+ $("#go").onclick=()=>{readNames();
+  if(!S.cats.length){alert("اختار نوع كروت واحد على الأقل");return}
+  start()};
+}
+function readNames(){[0,1].forEach(i=>{const e=$("#n"+i);if(e)S.p[i].n=e.value.trim()})}
+// ---------- اللعب ----------
+function start(){
+ S.p.forEach((p,i)=>{if(!p.n)p.n=i?"الشريك الثاني":"الشريك الأول"});
+ if(S.p[0].n===S.p[1].n)S.p[1].n+=" 2";
+ save();
+ let pool=[];
+ S.cats.forEach(k=>CATS[k].items.forEach((t,ix)=>pool.push({k,t,id:k+ix})));
+ pool=shuffle(pool).slice(0,S.rounds);
+ G={p:S.p.map(x=>({...x})),pool,idx:0,turn:0,score:[0,0],skips:[S.skips,S.skips],done:[0,0],flipped:false,tmr:null};
+ play();
+}
+function play(){
+ clearInterval(G.tmr);
+ if(G.idx>=G.pool.length)return end();
+ const c=G.pool[G.idx],cat=CATS[c.k],i=G.turn,pt=G.p[1-i];
+ app.innerHTML=`
+ <div class="top"><button class="pill" id="quit">✕ خروج</button><span class="pill">كارت ${G.idx+1} من ${G.pool.length}</span></div>
+ <div class="scores">${[0,1].map(j=>`<div class="sc ${j===i?"act":""}">${esc(G.p[j].n)}<b>${G.score[j]}</b></div>`).join("")}</div>
+ <div class="turn">الدور على <b>${esc(G.p[i].n)}</b></div>
+ <div class="stage"><div class="card ${G.flipped?"flip":""}" id="card">
+  <div class="face back">${cat.ico}<small>اضغط واقلب الكارت</small></div>
+  <div class="face front"><span class="tag">${cat.tag}</span><div class="ico">${cat.ico}</div><div class="txt">${fmt(c.t,i)}</div>${cat.timer?`<div class="tm" id="tm">${cat.timer}</div>`:""}</div>
+ </div></div>
+ <div class="msg" id="msg">${G.flipped?"":"الكارت متخبي… اقلبه"}</div>
+ <div class="acts ${G.flipped?"":"hide"}" id="acts">
+  ${cat.timer?`<button id="tstart">⏱ ابدأ العدّاد</button>`:""}
+  <button class="ok" id="ok">✓ تمّ (+١)</button>
+  <button id="skip" ${G.skips[i]<=0?"disabled":""}>تخطّي (${G.skips[i]})</button>
+ </div>`;
+ $("#quit").onclick=()=>{if(confirm("تنهي اللعبة وترجع للبداية؟")){clearInterval(G.tmr);home()}};
+ $("#card").onclick=()=>{if(G.flipped)return;G.flipped=true;$("#card").classList.add("flip");$("#acts").classList.remove("hide");$("#msg").textContent="نفّذ الكارت، وبعدين اضغط تمّ";};
+ $("#ok").onclick=()=>next(true);
+ $("#skip").onclick=()=>{if(G.skips[i]>0){G.skips[i]--;next(false)}};
+ const ts=$("#tstart");if(ts)ts.onclick=()=>timer(cat.timer,ts);
+}
+function timer(sec,btn){
+ clearInterval(G.tmr);let t=sec;btn.disabled=true;
+ G.tmr=setInterval(()=>{t--;const el=$("#tm");if(el)el.textContent=t>0?t:"⏰";
+  if(t<=0){clearInterval(G.tmr);btn.disabled=false;btn.textContent="⏱ مرة تانية";try{navigator.vibrate&&navigator.vibrate(300)}catch(e){}}},1000);
+}
+function next(done){
+ clearInterval(G.tmr);
+ const i=G.turn;if(done){G.score[i]++;G.done[i]++}
+ G.idx++;G.turn=1-G.turn;G.flipped=false;
+ pass();
+}
+function pass(){
+ if(G.idx>=G.pool.length)return end();
+ app.innerHTML=`<div class="final"><div class="big2">🤝</div><h2>مرّروا الموبايل</h2>
+ <p>الدور الجاي على <b style="color:var(--gold)">${esc(G.p[G.turn].n)}</b></p>
+ <button class="big" id="rd">أنا جاهز[|ة]</button></div>`.replace("[|ة]",G.p[G.turn].g==="f"?"ة":"");
+ $("#rd").onclick=play;
+}
+function end(){
+ const [a,b]=G.score;
+ app.innerHTML=`<div class="final"><div class="big2">💖</div><h2>خلصت الجولة!</h2>
+ <div class="scores" style="margin:16px 0">${[0,1].map(j=>`<div class="sc">${esc(G.p[j].n)}<b>${G.score[j]}</b>كروت نفّذها</div>`).join("")}</div>
+ <p style="line-height:1.8">${a===b?"تعادل جميل. الفايز الحقيقي هو الحب 😉":"المتحمّس الأكتر: <b style='color:var(--gold)'>"+esc(G.p[a>b?0:1].n)+"</b>. والجايزة؟ لازم الشريك يعمل له فنجان قهوة أو شاي ☕"}</p>
+ <button class="big" id="again" style="margin-top:14px">جولة جديدة</button>
+ <button class="ghost" id="hm" style="width:100%;margin-top:10px">الإعدادات</button></div>`;
+ $("#again").onclick=start;$("#hm").onclick=home;
+}
+home();
+</script>
+</body>
+</html>
